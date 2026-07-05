@@ -14,6 +14,8 @@ The interface rejects the generic SaaS aesthetic in favour of a rigid
 text, a single sharp **Toxic Lime** (`#C6FF00`) accent, sharp corners, and
 crisp solid borders — powered natively by **Tailwind CSS v4 `@theme`**.
 
+<img width="1271" height="692" alt="front_pic" src="https://github.com/user-attachments/assets/c7a1b7ec-a845-45f1-b51b-8e4521b1c701" />
+
 ---
 
 ## Table of Contents
