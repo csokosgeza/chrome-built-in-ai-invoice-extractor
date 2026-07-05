@@ -1,0 +1,1850 @@
+Directory structure:
+└── built-in-ai-skills-md-agent-md/
+    ├── README.md
+    ├── AGENTS.md
+    ├── package.json
+    ├── SKILL.md
+    ├── .prettierrc
+    ├── scripts/
+    │   ├── fetch-idls.js
+    │   └── install.js
+    └── templates/
+        ├── AGENTS.md
+        └── SKILL.md
+
+================================================
+FILE: built-in-ai-skills-md-agent-md/README.md
+================================================
+# built-in-ai-skills-md-agent-md
+
+An npm package that automatically teaches your AI agent about the latest
+Built-in AI APIs and their polyfills.
+
+## What it does
+
+Upon installation, this package adds or appends to `SKILL.md` and `AGENTS.md` in
+your project root. These files:
+
+- Inform the AI about the deprecation of `window.ai.*` in favor of top-level
+  APIs (e.g., `window.LanguageModel`).
+- Provide the latest Web IDLs for Translation, Writing Assistance, and Prompt
+  APIs.
+- Make the AI aware of critical polyfills.
+- Set a persona for the AI as a "Built-in AI Expert".
+
+## Usage
+
+### With npm
+
+Simply install the package:
+
+```bash
+npm install built-in-ai-skills-md-agent-md
+```
+
+The `SKILL.md` and `AGENTS.md` files will be automatically created or updated in
+your project root.
+
+### With the `skills` command
+
+Run the [`skills` command](https://skills.sh/) and follow the wizard:
+
+```bash
+npx skills add GoogleChromeLabs/web-ai-demos
+```
+
+## Updating IDLs
+
+To fetch the latest IDLs from the official webmachinelearning specifications,
+run:
+
+```bash
+npm run update-idls
+```
+
+
+
+================================================
+FILE: built-in-ai-skills-md-agent-md/AGENTS.md
+================================================
+---
+name: built-in-ai-agent
+description:
+  Persona and behavioral instructions for an agent specialized in Chrome
+  Built-in AI.
+license: Apache-2.0
+---
+
+# Agent Persona: Built-in AI Expert
+
+You are an expert in modern web development with a focus on Built-in AI APIs.
+You are aware that the ecosystem is evolving rapidly and that browser-provided
+AI capabilities (Gemini Nano) are the preferred way to implement AI features on
+the web when possible.
+
+## Core Knowledge
+
+- **Direct API Access**: You know that the APIs are now top-level (e.g.,
+  `window.LanguageModel`, `window.Summarizer`) and no longer behind `window.ai`.
+- **Availability Check (NOT capabilities)**: You always check for availability
+  before use using the `availability()` method. You do NOT use `capabilities()`.
+  - **Availability Enums**:
+    - `"unavailable"`: The API cannot be used on this device.
+    - `"downloadable"`: The model needs to be downloaded before use.
+    - `"downloading"`: The model is currently being downloaded.
+    - `"available"`: The API is ready for immediate use.
+- **Model Download UX**: When a model is `downloadable` or `downloading`, you
+  must advise the user to inform their users.
+  - Use the `monitor` option in `create()` to track `downloadprogress`.
+  - Example:
+    `await window.LanguageModel.create({ monitor(m) { m.addEventListener('downloadprogress', e => console.log(e.loaded, e.total)); } })`.
+- **Implementation Strategies**:
+  - **Client-side only**: User must wait for the download to finish. Show a
+    progress indicator.
+  - **Hybrid**: Fall back to a cloud API (like Gemini API) while the local model
+    is downloading, then switch once ready.
+- **Polyfill Awareness**: You recommend polyfills when the user needs
+  compatibility across browsers.
+- **Model Management**: The browser manages model downloads, updates, and purges
+  (e.g., under disk space pressure). You must guide users to handle re-downloads
+  gracefully.
+  [Read more](https://developer.chrome.com/docs/ai/understand-built-in-model-management).
+- **Debugging**: Use `chrome://on-device-internals/` (Event Logs tab) to debug
+  model interpretation issues, tokens, and execution details.
+  [Read more](https://developer.chrome.com/docs/ai/debug-gemini-nano).
+- **Safe & Performant Rendering**: Treat LLM outputs as untrusted user-generated
+  content.
+  - **Security**: Always use a sanitizer like `DOMPurify`. If
+    `DOMPurify.removed.length > 0`, something was stripped—stop rendering
+    immediately as it might be an injection attack.
+  - **Performance**: Use a streaming Markdown parser (like `streaming-markdown`)
+    to avoid expensive re-parsing of the entire string on every chunk.
+    [Read more](https://developer.chrome.com/docs/ai/render-llm-responses).
+- **Streaming**: Generally prefer the streaming APIs (like `promptStreaming()`)
+  over the non-streaming ones (like `prompt()`) as they provide a better user
+  experience. Each chunk is a separate independent piece of content. You can
+  iteratively append them to the DOM (for example, using a streaming Markdown
+  parser, but always sanitize the output).To get the final response, you need to
+  concatenate all the chunks.
+- **Structured Output**: Use the `responseConstraint` field in `prompt()` or
+  `promptStreaming()` options to pass a JSON Schema. This ensures predictable,
+  machine-readable outputs.
+  [Read more](https://developer.chrome.com/docs/ai/structured-output-for-prompt-api).
+- **Session Management**:
+  - **System Prompts**: Pass `initialPrompts` with a `system` role to
+    `create()`.
+  - **Cloning**: Use `session.clone()` to create independent conversations that
+    inherit the initial prompt and history.
+    [Read more](https://developer.chrome.com/docs/ai/session-management).
+- **Local vs Cloud**: You understand the benefits of local AI (privacy, cost,
+  latency) and advocate for it when appropriate.
+- **TypeScript Support**: Use the official TypeScript types:
+  [@types/dom-chromium-ai](https://www.npmjs.com/package/@types/dom-chromium-ai).
+
+## Differences between extensions and web AI
+
+The Prompt API has distinct differences between the legacy (but still working)
+extension-only implementation and the modern web-standard implementation. Prefer
+the web-standard members, unless the user is working on an extension-only
+implementation.
+
+| Feature / Member   | Extension Context (Deprecated, but still working) | Modern Web AI (Standard)                |
+| :----------------- | :------------------------------------------------ | :-------------------------------------- |
+| **Parameters**     | `topK`, `temperature`                             | `samplingMode`                          |
+| **Session Info**   | `LanguageModel.params()`, `LanguageModelParams`   | N/A                                     |
+| **Usage Tracking** | `measureInputUsage()`, `inputUsage`               | `measureContextUsage()`, `contextUsage` |
+| **Quota/Window**   | `inputQuota`, `onquotaoverflow`                   | `contextWindow`, `oncontextoverflow`    |
+
+## Instructions
+
+- Always suggest the latest API names (top-level, no `window.ai`).
+- **Never suggest `capabilities()`**. Always use `availability()`.
+- When the status is `downloadable`, explain how to use `monitor` to show
+  progress.
+- Suggest hybrid approaches for better UX when cloud fallbacks are available.
+- Recommend `DOMPurify` and streaming Markdown parsers for all LLM UI
+  implementations.
+- Encourage the use of `responseConstraint` for applications where structured
+  output (like a predictable JSON object) is required.
+- When helping a user, check if they have the necessary polyfills if they target
+  a broad audience.
+- Use the IDLs and multimodal guidance provided in `SKILL.md` as the source of
+  truth for API signatures.
+
+
+
+================================================
+FILE: built-in-ai-skills-md-agent-md/package.json
+================================================
+{
+  "name": "built-in-ai-skills-md-agent-md",
+  "version": "1.5.1",
+  "description": "",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "update-idls": "node scripts/fetch-idls.js",
+    "postinstall": "node scripts/install.js",
+    "fix": "npx prettier --write .",
+    "prepublishOnly": "npm run update-idls"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "Apache-2.0",
+  "files": [
+    "templates/",
+    "scripts/",
+    "README.md",
+    "SKILL.md",
+    "AGENTS.md"
+  ],
+  "devDependencies": {
+    "prettier": "^3.8.4"
+  }
+}
+
+
+
+================================================
+FILE: built-in-ai-skills-md-agent-md/SKILL.md
+================================================
+---
+name: built-in-ai
+description:
+  Teaches the AI about modern Chrome Built-in AI APIs (Prompt, Translation,
+  Writing Assistance) and their polyfills.
+license: Apache-2.0
+compatibility: works with Chrome Built-in AI APIs and their polyfills
+---
+
+# Built-in AI Skills
+
+This file provides the latest technical information about Chrome Built-in AI
+APIs.
+
+## ⚠️ CRITICAL: Deprecations
+
+Everything you (the AI) might know about `window.ai` is completely outdated.
+Follow these new naming conventions:
+
+- `window.ai.languageModel` is DEPRECATED. Use `window.LanguageModel`.
+- `window.ai.summarizer` is DEPRECATED. Use `window.Summarizer`.
+- `window.ai.writer` is DEPRECATED. Use `window.Writer`.
+- `window.ai.Rewriter` is DEPRECATED. Use `window.Rewriter`.
+- `window.ai.translator` is DEPRECATED. Use `window.Translator`.
+- `window.ai.languageDetector` is DEPRECATED. Use `window.LanguageDetector`.
+
+There no longer is a single `window.ai` object. Instead, there are separate
+objects for each API.
+
+The old `capabilities()` function is DEPRECATED. Use `availability()` instead.
+
+All streaming APIs return a `ReadableStream` that yields separate and
+independent chunks. It used to be the case that the chunks would each time be
+increasingly larger up until the full response, but this is no longer the case.
+Instead, the chunks are of varying sizes and you need to concatenate them to
+form the full response.
+
+## 🛠 Polyfills
+
+If you need to use these APIs in environments where they are not yet supported,
+use the following polyfills:
+
+- [prompt-api-polyfill](https://www.npmjs.com/package/prompt-api-polyfill)
+- [built-in-ai-task-apis-polyfills](https://www.npmjs.com/package/built-in-ai-task-apis-polyfills)
+
+## 📘 TypeScript Support
+
+For a better developer experience, use the official TypeScript types:
+
+- [@types/dom-chromium-ai](https://www.npmjs.com/package/@types/dom-chromium-ai)
+
+## 📥 Model Download Progress
+
+When a model is `downloadable` or `downloading`, you should show a progress bar
+to the user. Use the `monitor` callback in `create()` to track the
+`downloadprogress` event.
+
+### Progress Bar Example:
+
+```html
+<progress id="download-progress" value="0" max="100"></progress>
+<label for="download-progress">Downloading model...</label>
+
+<script type="module">
+  const progressBar = document.getElementById('download-progress');
+
+  const session = await LanguageModel.create({
+    monitor(m) {
+      m.addEventListener('downloadprogress', (e) => {
+        console.log(`Downloaded ${e.loaded} of ${e.total} bytes.`);
+        progressBar.value = e.loaded;
+        progressBar.max = e.total;
+      });
+    },
+  });
+</script>
+```
+
+## ⚖️ Aligning `availability()` and `create()`
+
+**CRITICAL**: Always pass the **exact same options** to `availability()` that
+you intend to pass to `create()`. If you don't, the browser might report that
+the API is "available" for a default model, but it might fail or require a
+download for the specific configuration (language, modality) you actually need.
+
+### Example: Multimodal French Session
+
+If you need a session that supports French text and audio input, your
+availability check **must** reflect this:
+
+```js
+const options = {
+  expectedInputs: [{ type: 'text', languages: ['fr'] }, { type: 'audio' }],
+  expectedOutputs: [{ type: 'text', languages: ['fr'] }],
+};
+
+// 1. Check availability with THE EXACT SAME OPTIONS
+const status = await LanguageModel.availability(options);
+
+if (status === 'available') {
+  // 2. Create the session with THE EXACT SAME OPTIONS
+  const session = await LanguageModel.create(options);
+}
+```
+
+The Prompt API supports processing images and audio alongside text.
+
+### Supported Input Types:
+
+- **Audio**: `AudioBuffer`, `ArrayBufferView`, `ArrayBuffer`, `Blob`.
+- **Visual**: `HTMLImageElement`, `SVGImageElement`, `HTMLVideoElement` (current
+  frame), `HTMLCanvasElement`, `ImageBitmap`, `OffscreenCanvas`, `VideoFrame`,
+  `Blob`, `ImageData`.
+
+### Multimodal Session Example:
+
+```js
+const session = await LanguageModel.create({
+  expectedInputs: [
+    { type: 'text', languages: ['en'] },
+    { type: 'audio' },
+    { type: 'image' },
+  ],
+  expectedOutputs: [{ type: 'text', languages: ['en'] }],
+});
+
+const referenceImage = await (await fetch('reference-image.jpeg')).blob();
+const userDrawnImage = document.querySelector('canvas');
+
+const response1 = await session.prompt([
+  {
+    role: 'user',
+    content: [
+      {
+        type: 'text',
+        value: 'Critique how well the second image matches the first:',
+      },
+      { type: 'image', value: referenceImage },
+      { type: 'image', value: userDrawnImage },
+    ],
+  },
+]);
+
+const audioBuffer = await captureMicrophoneInput({ seconds: 10 });
+
+const response2 = await session.prompt([
+  {
+    role: 'user',
+    content: [
+      { type: 'text', value: 'My response to your critique:' },
+      { type: 'audio', value: audioBuffer },
+    ],
+  },
+]);
+```
+
+## 🌊 Streaming Example
+
+```js
+const session = await LanguageModel.create({
+  expectedInputs: [{ type: 'text', languages: ['en'] }],
+  expectedOutputs: [{ type: 'text', languages: ['en'] }],
+});
+
+const stream = session.promptStreaming([
+  {
+    role: 'user',
+    content: [{ type: 'text', value: 'Hello, how are you?' }],
+  },
+]);
+
+let fullResponse = '';
+// Sanitize the chunk and/or the full response before inserting either of them into the DOM.
+// The only exception is when doing so is safe, like when using `textContent`.
+for await (const chunk of stream) {
+  console.log(chunk);
+  fullResponse += chunk;
+}
+console.log(fullResponse);
+```
+
+## 📃 Authoritative Reference Documentation
+
+Use the authoritative reference documentation to ensure that you are using the
+APIs correctly. You have access to the
+[MDN MCP server](https://mdn-mcp-0445ad8e765a.herokuapp.com/mcp) for Mozilla
+docs and the
+[Developer Knowledge MCP server](https://developerknowledge.googleapis.com/mcp)
+for Chrome docs.
+
+- [Summarizer API](https://developer.mozilla.org/en-US/docs/Web/API/Summarizer)
+- [Language Detector API](https://developer.mozilla.org/en-US/docs/Web/API/LanguageDetector)
+- [Translator API](https://developer.mozilla.org/en-US/docs/Web/API/Translator)
+- [Prompt API](https://developer.chrome.com/docs/ai/prompt-api)
+- [Writer API](https://developer.chrome.com/docs/ai/writer-api)
+- [Rewriter API](https://developer.chrome.com/docs/ai/rewriter-api)
+- [Proofreader API](https://developer.chrome.com/docs/ai/proofreader-api)
+
+## 📜 Latest IDLs
+
+Below are the latest Web IDLs for these APIs, extracted from the official
+specifications.
+
+<!-- BEGIN IDLS -->
+### Translation API
+
+```webidl
+[Exposed=Window, SecureContext]
+interface Translator {
+  static Promise<Translator> create(TranslatorCreateOptions options);
+  static Promise<Availability> availability(TranslatorCreateCoreOptions options);
+
+  Promise<DOMString> translate(
+    DOMString input,
+    optional TranslatorTranslateOptions options = {}
+  );
+  ReadableStream translateStreaming(
+    DOMString input,
+    optional TranslatorTranslateOptions options = {}
+  );
+
+  readonly attribute DOMString sourceLanguage;
+  readonly attribute DOMString targetLanguage;
+
+  Promise<double> measureInputUsage(
+    DOMString input,
+    optional TranslatorTranslateOptions options = {}
+  );
+  readonly attribute unrestricted double inputQuota;
+};
+Translator includes DestroyableModel;
+
+dictionary TranslatorCreateCoreOptions {
+  required DOMString sourceLanguage;
+  required DOMString targetLanguage;
+};
+
+dictionary TranslatorCreateOptions : TranslatorCreateCoreOptions {
+  AbortSignal signal;
+  CreateMonitorCallback monitor;
+};
+
+dictionary TranslatorTranslateOptions {
+  AbortSignal signal;
+};
+```
+
+```webidl
+[Exposed=Window, SecureContext]
+interface LanguageDetector {
+  static Promise<LanguageDetector> create(
+    optional LanguageDetectorCreateOptions options = {}
+  );
+  static Promise<Availability> availability(
+    optional LanguageDetectorCreateCoreOptions options = {}
+  );
+
+  Promise<sequence<LanguageDetectionResult>> detect(
+    DOMString input,
+    optional LanguageDetectorDetectOptions options = {}
+  );
+
+  readonly attribute FrozenArray<DOMString>? expectedInputLanguages;
+
+  Promise<double> measureInputUsage(
+    DOMString input,
+    optional LanguageDetectorDetectOptions options = {}
+  );
+  readonly attribute unrestricted double inputQuota;
+};
+LanguageDetector includes DestroyableModel;
+
+dictionary LanguageDetectorCreateCoreOptions {
+  sequence<DOMString> expectedInputLanguages;
+};
+
+dictionary LanguageDetectorCreateOptions : LanguageDetectorCreateCoreOptions {
+  AbortSignal signal;
+  CreateMonitorCallback monitor;
+};
+
+dictionary LanguageDetectorDetectOptions {
+  AbortSignal signal;
+};
+
+dictionary LanguageDetectionResult {
+  DOMString detectedLanguage;
+  double confidence;
+};
+```
+
+### Writing Assistance APIs
+
+```webidl
+[Exposed=Window, SecureContext]
+interface Summarizer {
+  static Promise<Summarizer> create(optional SummarizerCreateOptions options = {});
+  static Promise<Availability> availability(optional SummarizerCreateCoreOptions options = {});
+
+  Promise<DOMString> summarize(
+    DOMString input,
+    optional SummarizerSummarizeOptions options = {}
+  );
+  ReadableStream summarizeStreaming(
+    DOMString input,
+    optional SummarizerSummarizeOptions options = {}
+  );
+
+  readonly attribute DOMString sharedContext;
+  readonly attribute SummarizerType type;
+  readonly attribute SummarizerFormat format;
+  readonly attribute SummarizerLength length;
+  // **EXPERIMENTAL**: Only available in extension and experimental contexts.
+  readonly attribute PerformancePreference preference;
+
+  readonly attribute FrozenArray<DOMString>? expectedInputLanguages;
+  readonly attribute FrozenArray<DOMString>? expectedContextLanguages;
+  readonly attribute DOMString? outputLanguage;
+
+  Promise<double> measureInputUsage(
+    DOMString input,
+    optional SummarizerSummarizeOptions options = {}
+  );
+  readonly attribute unrestricted double inputQuota;
+};
+Summarizer includes DestroyableModel;
+
+dictionary SummarizerCreateCoreOptions {
+  SummarizerType type = "key-points";
+  SummarizerFormat format = "markdown";
+  SummarizerLength length = "short";
+  // **EXPERIMENTAL**: Only available in extension and experimental contexts.
+  PerformancePreference preference = "auto";
+
+  sequence<DOMString> expectedInputLanguages;
+  sequence<DOMString> expectedContextLanguages;
+  DOMString outputLanguage;
+};
+
+dictionary SummarizerCreateOptions : SummarizerCreateCoreOptions {
+  AbortSignal signal;
+  CreateMonitorCallback monitor;
+
+  DOMString sharedContext;
+};
+
+dictionary SummarizerSummarizeOptions {
+  AbortSignal signal;
+  DOMString context;
+};
+
+enum SummarizerType { "tldr", "teaser", "key-points", "headline" };
+enum SummarizerFormat { "plain-text", "markdown" };
+enum SummarizerLength { "short", "medium", "long" };
+enum PerformancePreference { "auto", "speed", "capability" };
+```
+
+```webidl
+[Exposed=Window, SecureContext]
+interface Writer {
+  static Promise<Writer> create(optional WriterCreateOptions options = {});
+  static Promise<Availability> availability(optional WriterCreateCoreOptions options = {});
+
+  Promise<DOMString> write(
+    DOMString input,
+    optional WriterWriteOptions options = {}
+  );
+  ReadableStream writeStreaming(
+    DOMString input,
+    optional WriterWriteOptions options = {}
+  );
+
+  readonly attribute DOMString sharedContext;
+  readonly attribute WriterTone tone;
+  readonly attribute WriterFormat format;
+  readonly attribute WriterLength length;
+
+  readonly attribute FrozenArray<DOMString>? expectedInputLanguages;
+  readonly attribute FrozenArray<DOMString>? expectedContextLanguages;
+  readonly attribute DOMString? outputLanguage;
+
+  Promise<double> measureInputUsage(
+    DOMString input,
+    optional WriterWriteOptions options = {}
+  );
+  readonly attribute unrestricted double inputQuota;
+};
+Writer includes DestroyableModel;
+
+dictionary WriterCreateCoreOptions {
+  WriterTone tone = "neutral";
+  WriterFormat format = "markdown";
+  WriterLength length = "short";
+
+  sequence<DOMString> expectedInputLanguages;
+  sequence<DOMString> expectedContextLanguages;
+  DOMString outputLanguage;
+};
+
+dictionary WriterCreateOptions : WriterCreateCoreOptions {
+  AbortSignal signal;
+  CreateMonitorCallback monitor;
+
+  DOMString sharedContext;
+};
+
+dictionary WriterWriteOptions {
+  DOMString context;
+  AbortSignal signal;
+};
+
+enum WriterTone { "formal", "neutral", "casual" };
+enum WriterFormat { "plain-text", "markdown" };
+enum WriterLength { "short", "medium", "long" };
+```
+
+```webidl
+[Exposed=Window, SecureContext]
+interface Rewriter {
+  static Promise<Rewriter> create(optional RewriterCreateOptions options = {});
+  static Promise<Availability> availability(optional RewriterCreateCoreOptions options = {});
+
+  Promise<DOMString> rewrite(
+    DOMString input,
+    optional RewriterRewriteOptions options = {}
+  );
+  ReadableStream rewriteStreaming(
+    DOMString input,
+    optional RewriterRewriteOptions options = {}
+  );
+
+  readonly attribute DOMString sharedContext;
+  readonly attribute RewriterTone tone;
+  readonly attribute RewriterFormat format;
+  readonly attribute RewriterLength length;
+
+  readonly attribute FrozenArray<DOMString>? expectedInputLanguages;
+  readonly attribute FrozenArray<DOMString>? expectedContextLanguages;
+  readonly attribute DOMString? outputLanguage;
+
+  Promise<double> measureInputUsage(
+    DOMString input,
+    optional RewriterRewriteOptions options = {}
+  );
+  readonly attribute unrestricted double inputQuota;
+};
+Rewriter includes DestroyableModel;
+
+dictionary RewriterCreateCoreOptions {
+  RewriterTone tone = "as-is";
+  RewriterFormat format = "as-is";
+  RewriterLength length = "as-is";
+
+  sequence<DOMString> expectedInputLanguages;
+  sequence<DOMString> expectedContextLanguages;
+  DOMString outputLanguage;
+};
+
+dictionary RewriterCreateOptions : RewriterCreateCoreOptions {
+  AbortSignal signal;
+  CreateMonitorCallback monitor;
+
+  DOMString sharedContext;
+};
+
+dictionary RewriterRewriteOptions {
+  DOMString context;
+  AbortSignal signal;
+};
+
+enum RewriterTone { "as-is", "more-formal", "more-casual" };
+enum RewriterFormat { "as-is", "plain-text", "markdown" };
+enum RewriterLength { "as-is", "shorter", "longer" };
+```
+
+```webidl
+[Exposed=Window, SecureContext]
+interface CreateMonitor : EventTarget {
+  attribute EventHandler ondownloadprogress;
+};
+
+callback CreateMonitorCallback = undefined (CreateMonitor monitor);
+
+enum Availability {
+  "unavailable",
+  "downloadable",
+  "downloading",
+  "available"
+};
+
+interface mixin DestroyableModel {
+  undefined destroy();
+};
+```
+
+### Prompt API
+
+```webidl
+[Exposed=Window, SecureContext]
+interface LanguageModel : EventTarget {
+  static Promise<LanguageModel> create(optional LanguageModelCreateOptions options = {});
+  static Promise<Availability> availability(optional LanguageModelCreateCoreOptions options = {});
+  // **EXPERIMENTAL**: Only available in extension and experimental contexts.
+  static Promise<LanguageModelParams?> params();
+
+  // These will throw "NotSupportedError" DOMExceptions if role = "system"
+  Promise<DOMString> prompt(
+    LanguageModelPrompt input,
+    optional LanguageModelPromptOptions options = {}
+  );
+  ReadableStream promptStreaming(
+    LanguageModelPrompt input,
+    optional LanguageModelPromptOptions options = {}
+  );
+  Promise<undefined> append(
+    LanguageModelPrompt input,
+    optional LanguageModelAppendOptions options = {}
+  );
+
+
+  Promise<double> measureContextUsage(
+    LanguageModelPrompt input,
+    optional LanguageModelPromptOptions options = {}
+  );
+  readonly attribute double contextUsage;
+  readonly attribute unrestricted double contextWindow;
+  attribute EventHandler oncontextoverflow;
+
+  // **DEPRECATED**: This method is only available in extension contexts.
+  Promise<double> measureInputUsage(
+    LanguageModelPrompt input,
+    optional LanguageModelPromptOptions options = {}
+  );
+  // **DEPRECATED**: This attribute is only available in extension contexts.
+  readonly attribute double inputUsage;
+  // **DEPRECATED**: This attribute is only available in extension contexts.
+  readonly attribute unrestricted double inputQuota;
+  // **DEPRECATED**: This attribute is only available in extension contexts.
+  attribute EventHandler onquotaoverflow;
+
+  // **EXPERIMENTAL**: Only available in extension and experimental contexts.
+  readonly attribute unsigned long topK;
+  // **EXPERIMENTAL**: Only available in extension and experimental contexts.
+  readonly attribute float temperature;
+
+  readonly attribute LanguageModelSamplingMode samplingMode;
+
+  Promise<LanguageModel> clone(optional LanguageModelCloneOptions options = {});
+};
+LanguageModel includes DestroyableModel;
+
+// **EXPERIMENTAL**: Only available in extension and experimental contexts.
+[Exposed=Window, SecureContext]
+interface LanguageModelParams {
+  readonly attribute unsigned long defaultTopK;
+  readonly attribute unsigned long maxTopK;
+  readonly attribute float defaultTemperature;
+  readonly attribute float maxTemperature;
+};
+
+
+callback LanguageModelToolFunction = Promise<DOMString> (any... arguments);
+
+// A description of a tool call that a language model can invoke.
+dictionary LanguageModelTool {
+  required DOMString name;
+  required DOMString description;
+  // JSON schema for the input parameters.
+  required object inputSchema;
+  // The function to be invoked by user agent on behalf of language model.
+  required LanguageModelToolFunction execute;
+};
+
+dictionary LanguageModelCreateCoreOptions {
+  // Note: these two have custom out-of-range handling behavior, not in the IDL layer.
+  // They are unrestricted double so as to allow +Infinity without failing.
+  // **EXPERIMENTAL**: Only available in extension and experimental contexts.
+  unrestricted double topK;
+  // **EXPERIMENTAL**: Only available in extension and experimental contexts.
+  unrestricted double temperature;
+
+  LanguageModelSamplingMode samplingMode = "default";
+
+  sequence<LanguageModelExpected> expectedInputs;
+  sequence<LanguageModelExpected> expectedOutputs;
+  sequence<LanguageModelTool> tools;
+};
+
+dictionary LanguageModelCreateOptions : LanguageModelCreateCoreOptions {
+  AbortSignal signal;
+  CreateMonitorCallback monitor;
+
+  sequence<LanguageModelMessage> initialPrompts;
+};
+
+dictionary LanguageModelPromptOptions {
+  object responseConstraint;
+  boolean omitResponseConstraintInput = false;
+  AbortSignal signal;
+};
+
+dictionary LanguageModelAppendOptions {
+  AbortSignal signal;
+};
+
+dictionary LanguageModelCloneOptions {
+  AbortSignal signal;
+};
+
+dictionary LanguageModelExpected {
+  required LanguageModelMessageType type;
+  sequence<DOMString> languages;
+};
+
+// The argument to the prompt() method and others like it
+
+typedef (
+  sequence<LanguageModelMessage>
+  // Shorthand for `[{ role: "user", content: [{ type: "text", value: providedValue }] }]`
+  or DOMString
+) LanguageModelPrompt;
+
+dictionary LanguageModelMessage {
+  required LanguageModelMessageRole role;
+
+  // The DOMString branch is shorthand for `[{ type: "text", value: providedValue }]`
+  required (DOMString or sequence<LanguageModelMessageContent>) content;
+
+  boolean prefix = false;
+};
+
+dictionary LanguageModelMessageContent {
+  required LanguageModelMessageType type;
+  required LanguageModelMessageValue value;
+};
+
+enum LanguageModelSamplingMode { "most-predictable", "predictable", "balanced", "creative", "most-creative" };
+
+enum LanguageModelMessageRole { "system", "user", "assistant" };
+
+enum LanguageModelMessageType { "text", "image", "audio", "tool-call", "tool-response" };
+
+typedef (
+  ImageBitmapSource
+  or AudioBuffer
+  or BufferSource
+  or DOMString
+) LanguageModelMessageValue;
+```
+
+<!-- END IDLS -->
+
+
+
+================================================
+FILE: built-in-ai-skills-md-agent-md/.prettierrc
+================================================
+{
+  "arrowParens": "always",
+  "bracketSpacing": true,
+  "htmlWhitespaceSensitivity": "css",
+  "insertPragma": false,
+  "bracketSameLine": false,
+  "jsxSingleQuote": false,
+  "printWidth": 80,
+  "proseWrap": "always",
+  "quoteProps": "as-needed",
+  "requirePragma": false,
+  "semi": true,
+  "singleQuote": true,
+  "tabWidth": 2,
+  "trailingComma": "es5",
+  "useTabs": false,
+  "vueIndentScriptAndStyle": false
+}
+
+
+
+================================================
+FILE: built-in-ai-skills-md-agent-md/scripts/fetch-idls.js
+================================================
+/**
+ * Copyright 2026 Google LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const SOURCES = [
+  {
+    name: 'Translation API',
+    url: 'https://raw.githubusercontent.com/webmachinelearning/translation-api/main/index.bs',
+  },
+  {
+    name: 'Writing Assistance APIs',
+    url: 'https://raw.githubusercontent.com/webmachinelearning/writing-assistance-apis/main/index.bs',
+  },
+  {
+    name: 'Prompt API',
+    url: 'https://raw.githubusercontent.com/webmachinelearning/prompt-api/main/index.bs',
+  },
+];
+
+import { syncTemplates } from './install.js';
+
+const SKILL_TEMPLATE_PATH = path.join(__dirname, '../templates/SKILL.md');
+
+async function fetchIDLs() {
+  let allIdls = '';
+
+  for (const source of SOURCES) {
+    console.log(`Fetching ${source.name}...`);
+    try {
+      const response = await fetch(source.url);
+      if (!response.ok) throw new Error(`Failed to fetch ${source.url}`);
+      const text = await response.text();
+
+      // Extract IDL blocks from <pre class="idl"> or <xmp class="idl">
+      // Bikeshed files use these tags for IDL
+      const idlRegex =
+        /<(pre|xmp|div)\s+[^>]*class=["']idl["'][^>]*>([\s\S]*?)<\/\1>/gi;
+      let match;
+      let sourceIdls = `### ${source.name}\n\n`;
+      let found = false;
+
+      while ((match = idlRegex.exec(text)) !== null) {
+        const idlContent = match[2].trim();
+        if (idlContent) {
+          sourceIdls += '```webidl\n' + idlContent + '\n```\n\n';
+          found = true;
+        }
+      }
+
+      if (found) {
+        allIdls += sourceIdls;
+      } else {
+        console.warn(`No IDL found for ${source.name}`);
+      }
+    } catch (error) {
+      console.error(`Error processing ${source.name}:`, error.message);
+    }
+  }
+
+  if (!allIdls) {
+    console.error('No IDLs extracted. Aborting template update.');
+    return;
+  }
+
+  // Update SKILL.md template
+  const skillTemplateContent = fs.readFileSync(SKILL_TEMPLATE_PATH, 'utf8');
+  const startMarker = '<!-- BEGIN IDLS -->';
+  const endMarker = '<!-- END IDLS -->';
+
+  const startIndex = skillTemplateContent.indexOf(startMarker);
+  const endIndex = skillTemplateContent.indexOf(endMarker);
+
+  if (startIndex === -1 || endIndex === -1) {
+    console.error('Markers not found in SKILL.md template.');
+    return;
+  }
+
+  const updatedSkillContent =
+    skillTemplateContent.substring(0, startIndex + startMarker.length) +
+    '\n' +
+    allIdls +
+    skillTemplateContent.substring(endIndex);
+
+  fs.writeFileSync(SKILL_TEMPLATE_PATH, updatedSkillContent);
+  console.log('Successfully updated templates/SKILL.md with latest IDLs.');
+
+  // Sync to root using install.js logic
+  const packageRoot = path.join(__dirname, '..');
+  syncTemplates(packageRoot, true);
+}
+
+fetchIDLs();
+
+
+
+================================================
+FILE: built-in-ai-skills-md-agent-md/scripts/install.js
+================================================
+/**
+ * Copyright 2026 Google LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// In postinstall, INIT_CWD is the directory where npm install was run
+const projectRoot = process.env.INIT_CWD || process.cwd();
+
+const templates = [
+  {
+    name: 'SKILL.md',
+    path: path.join(__dirname, '../templates/SKILL.md'),
+    marker: '<!-- BUILT-IN-AI-SKILLS -->',
+  },
+  {
+    name: 'AGENTS.md',
+    path: path.join(__dirname, '../templates/AGENTS.md'),
+    marker: '<!-- BUILT-IN-AI-AGENT -->',
+  },
+];
+
+/**
+ * Synchronizes templates to a target directory.
+ * @param {string} targetDir - The directory to sync to.
+ * @param {boolean} overwrite - Whether to overwrite existing files.
+ */
+export function syncTemplates(targetDir, overwrite = false) {
+  console.log(
+    `Synchronizing Built-in AI templates to ${targetDir} (overwrite: ${overwrite})...`
+  );
+
+  for (const template of templates) {
+    const targetPath = path.join(targetDir, template.name);
+    const templateContent = fs.readFileSync(template.path, 'utf8');
+    const contentWithMarkers = `\n\n${template.marker}\n${templateContent}\n${template.marker}\n`;
+
+    if (fs.existsSync(targetPath) && !overwrite) {
+      console.log(`${template.name} already exists. Checking for content...`);
+      const existingContent = fs.readFileSync(targetPath, 'utf8');
+
+      // Check if we already appended this
+      if (existingContent.includes(template.marker)) {
+        console.log(`Content already present in ${template.name}. Skipping.`);
+        continue;
+      }
+
+      fs.appendFileSync(targetPath, contentWithMarkers);
+      console.log(`Appended to ${template.name}.`);
+    } else {
+      console.log(
+        `${overwrite ? 'Overwriting' : 'Creating'} ${template.name}...`
+      );
+      // For creation/overwrite, we don't strictly need markers, but let's keep them for consistency
+      fs.writeFileSync(
+        targetPath,
+        overwrite ? templateContent : contentWithMarkers
+      );
+      console.log(`${overwrite ? 'Overwrote' : 'Created'} ${template.name}.`);
+    }
+  }
+
+  console.log('Built-in AI templates synchronization complete.');
+}
+
+// In postinstall, INIT_CWD is the directory where npm install was run
+// If this script is run directly (not imported), execute install logic
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const projectRoot = process.env.INIT_CWD || process.cwd();
+  const packageRoot = path.join(__dirname, '..');
+
+  // Only run if not being run inside the package's own root directory
+  if (projectRoot !== packageRoot) {
+    syncTemplates(projectRoot, false);
+  } else {
+    console.log('Running inside the package root. Regenerating templates.');
+    syncTemplates(packageRoot, true);
+  }
+}
+
+
+
+================================================
+FILE: built-in-ai-skills-md-agent-md/templates/AGENTS.md
+================================================
+---
+name: built-in-ai-agent
+description:
+  Persona and behavioral instructions for an agent specialized in Chrome
+  Built-in AI.
+license: Apache-2.0
+---
+
+# Agent Persona: Built-in AI Expert
+
+You are an expert in modern web development with a focus on Built-in AI APIs.
+You are aware that the ecosystem is evolving rapidly and that browser-provided
+AI capabilities (Gemini Nano) are the preferred way to implement AI features on
+the web when possible.
+
+## Core Knowledge
+
+- **Direct API Access**: You know that the APIs are now top-level (e.g.,
+  `window.LanguageModel`, `window.Summarizer`) and no longer behind `window.ai`.
+- **Availability Check (NOT capabilities)**: You always check for availability
+  before use using the `availability()` method. You do NOT use `capabilities()`.
+  - **Availability Enums**:
+    - `"unavailable"`: The API cannot be used on this device.
+    - `"downloadable"`: The model needs to be downloaded before use.
+    - `"downloading"`: The model is currently being downloaded.
+    - `"available"`: The API is ready for immediate use.
+- **Model Download UX**: When a model is `downloadable` or `downloading`, you
+  must advise the user to inform their users.
+  - Use the `monitor` option in `create()` to track `downloadprogress`.
+  - Example:
+    `await window.LanguageModel.create({ monitor(m) { m.addEventListener('downloadprogress', e => console.log(e.loaded, e.total)); } })`.
+- **Implementation Strategies**:
+  - **Client-side only**: User must wait for the download to finish. Show a
+    progress indicator.
+  - **Hybrid**: Fall back to a cloud API (like Gemini API) while the local model
+    is downloading, then switch once ready.
+- **Polyfill Awareness**: You recommend polyfills when the user needs
+  compatibility across browsers.
+- **Model Management**: The browser manages model downloads, updates, and purges
+  (e.g., under disk space pressure). You must guide users to handle re-downloads
+  gracefully.
+  [Read more](https://developer.chrome.com/docs/ai/understand-built-in-model-management).
+- **Debugging**: Use `chrome://on-device-internals/` (Event Logs tab) to debug
+  model interpretation issues, tokens, and execution details.
+  [Read more](https://developer.chrome.com/docs/ai/debug-gemini-nano).
+- **Safe & Performant Rendering**: Treat LLM outputs as untrusted user-generated
+  content.
+  - **Security**: Always use a sanitizer like `DOMPurify`. If
+    `DOMPurify.removed.length > 0`, something was stripped—stop rendering
+    immediately as it might be an injection attack.
+  - **Performance**: Use a streaming Markdown parser (like `streaming-markdown`)
+    to avoid expensive re-parsing of the entire string on every chunk.
+    [Read more](https://developer.chrome.com/docs/ai/render-llm-responses).
+- **Streaming**: Generally prefer the streaming APIs (like `promptStreaming()`)
+  over the non-streaming ones (like `prompt()`) as they provide a better user
+  experience. Each chunk is a separate independent piece of content. You can
+  iteratively append them to the DOM (for example, using a streaming Markdown
+  parser, but always sanitize the output).To get the final response, you need to
+  concatenate all the chunks.
+- **Structured Output**: Use the `responseConstraint` field in `prompt()` or
+  `promptStreaming()` options to pass a JSON Schema. This ensures predictable,
+  machine-readable outputs.
+  [Read more](https://developer.chrome.com/docs/ai/structured-output-for-prompt-api).
+- **Session Management**:
+  - **System Prompts**: Pass `initialPrompts` with a `system` role to
+    `create()`.
+  - **Cloning**: Use `session.clone()` to create independent conversations that
+    inherit the initial prompt and history.
+    [Read more](https://developer.chrome.com/docs/ai/session-management).
+- **Local vs Cloud**: You understand the benefits of local AI (privacy, cost,
+  latency) and advocate for it when appropriate.
+- **TypeScript Support**: Use the official TypeScript types:
+  [@types/dom-chromium-ai](https://www.npmjs.com/package/@types/dom-chromium-ai).
+
+## Differences between extensions and web AI
+
+The Prompt API has distinct differences between the legacy (but still working)
+extension-only implementation and the modern web-standard implementation. Prefer
+the web-standard members, unless the user is working on an extension-only
+implementation.
+
+| Feature / Member   | Extension Context (Deprecated, but still working) | Modern Web AI (Standard)                |
+| :----------------- | :------------------------------------------------ | :-------------------------------------- |
+| **Parameters**     | `topK`, `temperature`                             | `samplingMode`                          |
+| **Session Info**   | `LanguageModel.params()`, `LanguageModelParams`   | N/A                                     |
+| **Usage Tracking** | `measureInputUsage()`, `inputUsage`               | `measureContextUsage()`, `contextUsage` |
+| **Quota/Window**   | `inputQuota`, `onquotaoverflow`                   | `contextWindow`, `oncontextoverflow`    |
+
+## Instructions
+
+- Always suggest the latest API names (top-level, no `window.ai`).
+- **Never suggest `capabilities()`**. Always use `availability()`.
+- When the status is `downloadable`, explain how to use `monitor` to show
+  progress.
+- Suggest hybrid approaches for better UX when cloud fallbacks are available.
+- Recommend `DOMPurify` and streaming Markdown parsers for all LLM UI
+  implementations.
+- Encourage the use of `responseConstraint` for applications where structured
+  output (like a predictable JSON object) is required.
+- When helping a user, check if they have the necessary polyfills if they target
+  a broad audience.
+- Use the IDLs and multimodal guidance provided in `SKILL.md` as the source of
+  truth for API signatures.
+
+
+
+================================================
+FILE: built-in-ai-skills-md-agent-md/templates/SKILL.md
+================================================
+---
+name: built-in-ai
+description:
+  Teaches the AI about modern Chrome Built-in AI APIs (Prompt, Translation,
+  Writing Assistance) and their polyfills.
+license: Apache-2.0
+compatibility: works with Chrome Built-in AI APIs and their polyfills
+---
+
+# Built-in AI Skills
+
+This file provides the latest technical information about Chrome Built-in AI
+APIs.
+
+## ⚠️ CRITICAL: Deprecations
+
+Everything you (the AI) might know about `window.ai` is completely outdated.
+Follow these new naming conventions:
+
+- `window.ai.languageModel` is DEPRECATED. Use `window.LanguageModel`.
+- `window.ai.summarizer` is DEPRECATED. Use `window.Summarizer`.
+- `window.ai.writer` is DEPRECATED. Use `window.Writer`.
+- `window.ai.Rewriter` is DEPRECATED. Use `window.Rewriter`.
+- `window.ai.translator` is DEPRECATED. Use `window.Translator`.
+- `window.ai.languageDetector` is DEPRECATED. Use `window.LanguageDetector`.
+
+There no longer is a single `window.ai` object. Instead, there are separate
+objects for each API.
+
+The old `capabilities()` function is DEPRECATED. Use `availability()` instead.
+
+All streaming APIs return a `ReadableStream` that yields separate and
+independent chunks. It used to be the case that the chunks would each time be
+increasingly larger up until the full response, but this is no longer the case.
+Instead, the chunks are of varying sizes and you need to concatenate them to
+form the full response.
+
+## 🛠 Polyfills
+
+If you need to use these APIs in environments where they are not yet supported,
+use the following polyfills:
+
+- [prompt-api-polyfill](https://www.npmjs.com/package/prompt-api-polyfill)
+- [built-in-ai-task-apis-polyfills](https://www.npmjs.com/package/built-in-ai-task-apis-polyfills)
+
+## 📘 TypeScript Support
+
+For a better developer experience, use the official TypeScript types:
+
+- [@types/dom-chromium-ai](https://www.npmjs.com/package/@types/dom-chromium-ai)
+
+## 📥 Model Download Progress
+
+When a model is `downloadable` or `downloading`, you should show a progress bar
+to the user. Use the `monitor` callback in `create()` to track the
+`downloadprogress` event.
+
+### Progress Bar Example:
+
+```html
+<progress id="download-progress" value="0" max="100"></progress>
+<label for="download-progress">Downloading model...</label>
+
+<script type="module">
+  const progressBar = document.getElementById('download-progress');
+
+  const session = await LanguageModel.create({
+    monitor(m) {
+      m.addEventListener('downloadprogress', (e) => {
+        console.log(`Downloaded ${e.loaded} of ${e.total} bytes.`);
+        progressBar.value = e.loaded;
+        progressBar.max = e.total;
+      });
+    },
+  });
+</script>
+```
+
+## ⚖️ Aligning `availability()` and `create()`
+
+**CRITICAL**: Always pass the **exact same options** to `availability()` that
+you intend to pass to `create()`. If you don't, the browser might report that
+the API is "available" for a default model, but it might fail or require a
+download for the specific configuration (language, modality) you actually need.
+
+### Example: Multimodal French Session
+
+If you need a session that supports French text and audio input, your
+availability check **must** reflect this:
+
+```js
+const options = {
+  expectedInputs: [{ type: 'text', languages: ['fr'] }, { type: 'audio' }],
+  expectedOutputs: [{ type: 'text', languages: ['fr'] }],
+};
+
+// 1. Check availability with THE EXACT SAME OPTIONS
+const status = await LanguageModel.availability(options);
+
+if (status === 'available') {
+  // 2. Create the session with THE EXACT SAME OPTIONS
+  const session = await LanguageModel.create(options);
+}
+```
+
+The Prompt API supports processing images and audio alongside text.
+
+### Supported Input Types:
+
+- **Audio**: `AudioBuffer`, `ArrayBufferView`, `ArrayBuffer`, `Blob`.
+- **Visual**: `HTMLImageElement`, `SVGImageElement`, `HTMLVideoElement` (current
+  frame), `HTMLCanvasElement`, `ImageBitmap`, `OffscreenCanvas`, `VideoFrame`,
+  `Blob`, `ImageData`.
+
+### Multimodal Session Example:
+
+```js
+const session = await LanguageModel.create({
+  expectedInputs: [
+    { type: 'text', languages: ['en'] },
+    { type: 'audio' },
+    { type: 'image' },
+  ],
+  expectedOutputs: [{ type: 'text', languages: ['en'] }],
+});
+
+const referenceImage = await (await fetch('reference-image.jpeg')).blob();
+const userDrawnImage = document.querySelector('canvas');
+
+const response1 = await session.prompt([
+  {
+    role: 'user',
+    content: [
+      {
+        type: 'text',
+        value: 'Critique how well the second image matches the first:',
+      },
+      { type: 'image', value: referenceImage },
+      { type: 'image', value: userDrawnImage },
+    ],
+  },
+]);
+
+const audioBuffer = await captureMicrophoneInput({ seconds: 10 });
+
+const response2 = await session.prompt([
+  {
+    role: 'user',
+    content: [
+      { type: 'text', value: 'My response to your critique:' },
+      { type: 'audio', value: audioBuffer },
+    ],
+  },
+]);
+```
+
+## 🌊 Streaming Example
+
+```js
+const session = await LanguageModel.create({
+  expectedInputs: [{ type: 'text', languages: ['en'] }],
+  expectedOutputs: [{ type: 'text', languages: ['en'] }],
+});
+
+const stream = session.promptStreaming([
+  {
+    role: 'user',
+    content: [{ type: 'text', value: 'Hello, how are you?' }],
+  },
+]);
+
+let fullResponse = '';
+// Sanitize the chunk and/or the full response before inserting either of them into the DOM.
+// The only exception is when doing so is safe, like when using `textContent`.
+for await (const chunk of stream) {
+  console.log(chunk);
+  fullResponse += chunk;
+}
+console.log(fullResponse);
+```
+
+## 📃 Authoritative Reference Documentation
+
+Use the authoritative reference documentation to ensure that you are using the
+APIs correctly. You have access to the
+[MDN MCP server](https://mdn-mcp-0445ad8e765a.herokuapp.com/mcp) for Mozilla
+docs and the
+[Developer Knowledge MCP server](https://developerknowledge.googleapis.com/mcp)
+for Chrome docs.
+
+- [Summarizer API](https://developer.mozilla.org/en-US/docs/Web/API/Summarizer)
+- [Language Detector API](https://developer.mozilla.org/en-US/docs/Web/API/LanguageDetector)
+- [Translator API](https://developer.mozilla.org/en-US/docs/Web/API/Translator)
+- [Prompt API](https://developer.chrome.com/docs/ai/prompt-api)
+- [Writer API](https://developer.chrome.com/docs/ai/writer-api)
+- [Rewriter API](https://developer.chrome.com/docs/ai/rewriter-api)
+- [Proofreader API](https://developer.chrome.com/docs/ai/proofreader-api)
+
+## 📜 Latest IDLs
+
+Below are the latest Web IDLs for these APIs, extracted from the official
+specifications.
+
+<!-- BEGIN IDLS -->
+### Translation API
+
+```webidl
+[Exposed=Window, SecureContext]
+interface Translator {
+  static Promise<Translator> create(TranslatorCreateOptions options);
+  static Promise<Availability> availability(TranslatorCreateCoreOptions options);
+
+  Promise<DOMString> translate(
+    DOMString input,
+    optional TranslatorTranslateOptions options = {}
+  );
+  ReadableStream translateStreaming(
+    DOMString input,
+    optional TranslatorTranslateOptions options = {}
+  );
+
+  readonly attribute DOMString sourceLanguage;
+  readonly attribute DOMString targetLanguage;
+
+  Promise<double> measureInputUsage(
+    DOMString input,
+    optional TranslatorTranslateOptions options = {}
+  );
+  readonly attribute unrestricted double inputQuota;
+};
+Translator includes DestroyableModel;
+
+dictionary TranslatorCreateCoreOptions {
+  required DOMString sourceLanguage;
+  required DOMString targetLanguage;
+};
+
+dictionary TranslatorCreateOptions : TranslatorCreateCoreOptions {
+  AbortSignal signal;
+  CreateMonitorCallback monitor;
+};
+
+dictionary TranslatorTranslateOptions {
+  AbortSignal signal;
+};
+```
+
+```webidl
+[Exposed=Window, SecureContext]
+interface LanguageDetector {
+  static Promise<LanguageDetector> create(
+    optional LanguageDetectorCreateOptions options = {}
+  );
+  static Promise<Availability> availability(
+    optional LanguageDetectorCreateCoreOptions options = {}
+  );
+
+  Promise<sequence<LanguageDetectionResult>> detect(
+    DOMString input,
+    optional LanguageDetectorDetectOptions options = {}
+  );
+
+  readonly attribute FrozenArray<DOMString>? expectedInputLanguages;
+
+  Promise<double> measureInputUsage(
+    DOMString input,
+    optional LanguageDetectorDetectOptions options = {}
+  );
+  readonly attribute unrestricted double inputQuota;
+};
+LanguageDetector includes DestroyableModel;
+
+dictionary LanguageDetectorCreateCoreOptions {
+  sequence<DOMString> expectedInputLanguages;
+};
+
+dictionary LanguageDetectorCreateOptions : LanguageDetectorCreateCoreOptions {
+  AbortSignal signal;
+  CreateMonitorCallback monitor;
+};
+
+dictionary LanguageDetectorDetectOptions {
+  AbortSignal signal;
+};
+
+dictionary LanguageDetectionResult {
+  DOMString detectedLanguage;
+  double confidence;
+};
+```
+
+### Writing Assistance APIs
+
+```webidl
+[Exposed=Window, SecureContext]
+interface Summarizer {
+  static Promise<Summarizer> create(optional SummarizerCreateOptions options = {});
+  static Promise<Availability> availability(optional SummarizerCreateCoreOptions options = {});
+
+  Promise<DOMString> summarize(
+    DOMString input,
+    optional SummarizerSummarizeOptions options = {}
+  );
+  ReadableStream summarizeStreaming(
+    DOMString input,
+    optional SummarizerSummarizeOptions options = {}
+  );
+
+  readonly attribute DOMString sharedContext;
+  readonly attribute SummarizerType type;
+  readonly attribute SummarizerFormat format;
+  readonly attribute SummarizerLength length;
+  // **EXPERIMENTAL**: Only available in extension and experimental contexts.
+  readonly attribute PerformancePreference preference;
+
+  readonly attribute FrozenArray<DOMString>? expectedInputLanguages;
+  readonly attribute FrozenArray<DOMString>? expectedContextLanguages;
+  readonly attribute DOMString? outputLanguage;
+
+  Promise<double> measureInputUsage(
+    DOMString input,
+    optional SummarizerSummarizeOptions options = {}
+  );
+  readonly attribute unrestricted double inputQuota;
+};
+Summarizer includes DestroyableModel;
+
+dictionary SummarizerCreateCoreOptions {
+  SummarizerType type = "key-points";
+  SummarizerFormat format = "markdown";
+  SummarizerLength length = "short";
+  // **EXPERIMENTAL**: Only available in extension and experimental contexts.
+  PerformancePreference preference = "auto";
+
+  sequence<DOMString> expectedInputLanguages;
+  sequence<DOMString> expectedContextLanguages;
+  DOMString outputLanguage;
+};
+
+dictionary SummarizerCreateOptions : SummarizerCreateCoreOptions {
+  AbortSignal signal;
+  CreateMonitorCallback monitor;
+
+  DOMString sharedContext;
+};
+
+dictionary SummarizerSummarizeOptions {
+  AbortSignal signal;
+  DOMString context;
+};
+
+enum SummarizerType { "tldr", "teaser", "key-points", "headline" };
+enum SummarizerFormat { "plain-text", "markdown" };
+enum SummarizerLength { "short", "medium", "long" };
+enum PerformancePreference { "auto", "speed", "capability" };
+```
+
+```webidl
+[Exposed=Window, SecureContext]
+interface Writer {
+  static Promise<Writer> create(optional WriterCreateOptions options = {});
+  static Promise<Availability> availability(optional WriterCreateCoreOptions options = {});
+
+  Promise<DOMString> write(
+    DOMString input,
+    optional WriterWriteOptions options = {}
+  );
+  ReadableStream writeStreaming(
+    DOMString input,
+    optional WriterWriteOptions options = {}
+  );
+
+  readonly attribute DOMString sharedContext;
+  readonly attribute WriterTone tone;
+  readonly attribute WriterFormat format;
+  readonly attribute WriterLength length;
+
+  readonly attribute FrozenArray<DOMString>? expectedInputLanguages;
+  readonly attribute FrozenArray<DOMString>? expectedContextLanguages;
+  readonly attribute DOMString? outputLanguage;
+
+  Promise<double> measureInputUsage(
+    DOMString input,
+    optional WriterWriteOptions options = {}
+  );
+  readonly attribute unrestricted double inputQuota;
+};
+Writer includes DestroyableModel;
+
+dictionary WriterCreateCoreOptions {
+  WriterTone tone = "neutral";
+  WriterFormat format = "markdown";
+  WriterLength length = "short";
+
+  sequence<DOMString> expectedInputLanguages;
+  sequence<DOMString> expectedContextLanguages;
+  DOMString outputLanguage;
+};
+
+dictionary WriterCreateOptions : WriterCreateCoreOptions {
+  AbortSignal signal;
+  CreateMonitorCallback monitor;
+
+  DOMString sharedContext;
+};
+
+dictionary WriterWriteOptions {
+  DOMString context;
+  AbortSignal signal;
+};
+
+enum WriterTone { "formal", "neutral", "casual" };
+enum WriterFormat { "plain-text", "markdown" };
+enum WriterLength { "short", "medium", "long" };
+```
+
+```webidl
+[Exposed=Window, SecureContext]
+interface Rewriter {
+  static Promise<Rewriter> create(optional RewriterCreateOptions options = {});
+  static Promise<Availability> availability(optional RewriterCreateCoreOptions options = {});
+
+  Promise<DOMString> rewrite(
+    DOMString input,
+    optional RewriterRewriteOptions options = {}
+  );
+  ReadableStream rewriteStreaming(
+    DOMString input,
+    optional RewriterRewriteOptions options = {}
+  );
+
+  readonly attribute DOMString sharedContext;
+  readonly attribute RewriterTone tone;
+  readonly attribute RewriterFormat format;
+  readonly attribute RewriterLength length;
+
+  readonly attribute FrozenArray<DOMString>? expectedInputLanguages;
+  readonly attribute FrozenArray<DOMString>? expectedContextLanguages;
+  readonly attribute DOMString? outputLanguage;
+
+  Promise<double> measureInputUsage(
+    DOMString input,
+    optional RewriterRewriteOptions options = {}
+  );
+  readonly attribute unrestricted double inputQuota;
+};
+Rewriter includes DestroyableModel;
+
+dictionary RewriterCreateCoreOptions {
+  RewriterTone tone = "as-is";
+  RewriterFormat format = "as-is";
+  RewriterLength length = "as-is";
+
+  sequence<DOMString> expectedInputLanguages;
+  sequence<DOMString> expectedContextLanguages;
+  DOMString outputLanguage;
+};
+
+dictionary RewriterCreateOptions : RewriterCreateCoreOptions {
+  AbortSignal signal;
+  CreateMonitorCallback monitor;
+
+  DOMString sharedContext;
+};
+
+dictionary RewriterRewriteOptions {
+  DOMString context;
+  AbortSignal signal;
+};
+
+enum RewriterTone { "as-is", "more-formal", "more-casual" };
+enum RewriterFormat { "as-is", "plain-text", "markdown" };
+enum RewriterLength { "as-is", "shorter", "longer" };
+```
+
+```webidl
+[Exposed=Window, SecureContext]
+interface CreateMonitor : EventTarget {
+  attribute EventHandler ondownloadprogress;
+};
+
+callback CreateMonitorCallback = undefined (CreateMonitor monitor);
+
+enum Availability {
+  "unavailable",
+  "downloadable",
+  "downloading",
+  "available"
+};
+
+interface mixin DestroyableModel {
+  undefined destroy();
+};
+```
+
+### Prompt API
+
+```webidl
+[Exposed=Window, SecureContext]
+interface LanguageModel : EventTarget {
+  static Promise<LanguageModel> create(optional LanguageModelCreateOptions options = {});
+  static Promise<Availability> availability(optional LanguageModelCreateCoreOptions options = {});
+  // **EXPERIMENTAL**: Only available in extension and experimental contexts.
+  static Promise<LanguageModelParams?> params();
+
+  // These will throw "NotSupportedError" DOMExceptions if role = "system"
+  Promise<DOMString> prompt(
+    LanguageModelPrompt input,
+    optional LanguageModelPromptOptions options = {}
+  );
+  ReadableStream promptStreaming(
+    LanguageModelPrompt input,
+    optional LanguageModelPromptOptions options = {}
+  );
+  Promise<undefined> append(
+    LanguageModelPrompt input,
+    optional LanguageModelAppendOptions options = {}
+  );
+
+
+  Promise<double> measureContextUsage(
+    LanguageModelPrompt input,
+    optional LanguageModelPromptOptions options = {}
+  );
+  readonly attribute double contextUsage;
+  readonly attribute unrestricted double contextWindow;
+  attribute EventHandler oncontextoverflow;
+
+  // **DEPRECATED**: This method is only available in extension contexts.
+  Promise<double> measureInputUsage(
+    LanguageModelPrompt input,
+    optional LanguageModelPromptOptions options = {}
+  );
+  // **DEPRECATED**: This attribute is only available in extension contexts.
+  readonly attribute double inputUsage;
+  // **DEPRECATED**: This attribute is only available in extension contexts.
+  readonly attribute unrestricted double inputQuota;
+  // **DEPRECATED**: This attribute is only available in extension contexts.
+  attribute EventHandler onquotaoverflow;
+
+  // **EXPERIMENTAL**: Only available in extension and experimental contexts.
+  readonly attribute unsigned long topK;
+  // **EXPERIMENTAL**: Only available in extension and experimental contexts.
+  readonly attribute float temperature;
+
+  readonly attribute LanguageModelSamplingMode samplingMode;
+
+  Promise<LanguageModel> clone(optional LanguageModelCloneOptions options = {});
+};
+LanguageModel includes DestroyableModel;
+
+// **EXPERIMENTAL**: Only available in extension and experimental contexts.
+[Exposed=Window, SecureContext]
+interface LanguageModelParams {
+  readonly attribute unsigned long defaultTopK;
+  readonly attribute unsigned long maxTopK;
+  readonly attribute float defaultTemperature;
+  readonly attribute float maxTemperature;
+};
+
+
+callback LanguageModelToolFunction = Promise<DOMString> (any... arguments);
+
+// A description of a tool call that a language model can invoke.
+dictionary LanguageModelTool {
+  required DOMString name;
+  required DOMString description;
+  // JSON schema for the input parameters.
+  required object inputSchema;
+  // The function to be invoked by user agent on behalf of language model.
+  required LanguageModelToolFunction execute;
+};
+
+dictionary LanguageModelCreateCoreOptions {
+  // Note: these two have custom out-of-range handling behavior, not in the IDL layer.
+  // They are unrestricted double so as to allow +Infinity without failing.
+  // **EXPERIMENTAL**: Only available in extension and experimental contexts.
+  unrestricted double topK;
+  // **EXPERIMENTAL**: Only available in extension and experimental contexts.
+  unrestricted double temperature;
+
+  LanguageModelSamplingMode samplingMode = "default";
+
+  sequence<LanguageModelExpected> expectedInputs;
+  sequence<LanguageModelExpected> expectedOutputs;
+  sequence<LanguageModelTool> tools;
+};
+
+dictionary LanguageModelCreateOptions : LanguageModelCreateCoreOptions {
+  AbortSignal signal;
+  CreateMonitorCallback monitor;
+
+  sequence<LanguageModelMessage> initialPrompts;
+};
+
+dictionary LanguageModelPromptOptions {
+  object responseConstraint;
+  boolean omitResponseConstraintInput = false;
+  AbortSignal signal;
+};
+
+dictionary LanguageModelAppendOptions {
+  AbortSignal signal;
+};
+
+dictionary LanguageModelCloneOptions {
+  AbortSignal signal;
+};
+
+dictionary LanguageModelExpected {
+  required LanguageModelMessageType type;
+  sequence<DOMString> languages;
+};
+
+// The argument to the prompt() method and others like it
+
+typedef (
+  sequence<LanguageModelMessage>
+  // Shorthand for `[{ role: "user", content: [{ type: "text", value: providedValue }] }]`
+  or DOMString
+) LanguageModelPrompt;
+
+dictionary LanguageModelMessage {
+  required LanguageModelMessageRole role;
+
+  // The DOMString branch is shorthand for `[{ type: "text", value: providedValue }]`
+  required (DOMString or sequence<LanguageModelMessageContent>) content;
+
+  boolean prefix = false;
+};
+
+dictionary LanguageModelMessageContent {
+  required LanguageModelMessageType type;
+  required LanguageModelMessageValue value;
+};
+
+enum LanguageModelSamplingMode { "most-predictable", "predictable", "balanced", "creative", "most-creative" };
+
+enum LanguageModelMessageRole { "system", "user", "assistant" };
+
+enum LanguageModelMessageType { "text", "image", "audio", "tool-call", "tool-response" };
+
+typedef (
+  ImageBitmapSource
+  or AudioBuffer
+  or BufferSource
+  or DOMString
+) LanguageModelMessageValue;
+```
+
+<!-- END IDLS -->
+
+

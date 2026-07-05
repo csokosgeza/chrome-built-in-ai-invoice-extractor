@@ -1,0 +1,88 @@
+/* Tailwind v4 entry. Fonts are loaded via <link> tags in index.html
+ * (with preconnect) for proper hydration — see ARCHITECTURE.md §9.3. */
+@import "tailwindcss";
+
+/*
+ * Tailwind v4 CSS-first theme (ARCHITECTURE.md §9.4 / Amendment #3).
+ * No tailwind.config.js — all tokens injected via native @theme.
+ */
+@theme {
+  /* palette */
+  --color-obsidian: #0a0a0b;
+  --color-surface: #121214;
+  --color-raised: #1a1a1e;
+  --color-border: #2a2a2f;
+  --color-border-strong: #3a3a42;
+  --color-chalk: #f5f5f2;
+  --color-chalk-dim: #a8a8a0;
+  --color-chalk-muted: #6b6b66;
+  --color-lime: #c6ff00;
+  --color-signal: #ff3b30;
+
+  /* typography */
+  --font-display: "Fraunces", serif;
+  --font-sans: "IBM Plex Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  /* geometry — sharp corners enforced globally (rounded-none) */
+  --radius-default: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-obsidian);
+  color: var(--color-chalk);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Tabular figures for numeric alignment in the line-items grid. */
+.tnum {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * AI-influx flash (Phase 4, Task 1).
+ * A field that just received AI data flashes Toxic Lime and fades to neutral
+ * in 300ms with a sharp ease-out — no spring/bounce (Task 5 brutalist motion).
+ */
+@keyframes influx-flash {
+  0% {
+    background-color: color-mix(in srgb, var(--color-lime) 18%, transparent);
+    border-color: var(--color-lime);
+  }
+  100% {
+    background-color: var(--color-raised);
+    border-color: var(--color-border);
+  }
+}
+
+.flash-influx {
+  animation: influx-flash 300ms ease-out forwards;
+}
+
+/*
+ * Crisp opacity reveal for affordances that appear on state change
+ * (e.g. the "↺ revert" button on overridden derived fields — Phase 4, Task 3).
+ * Linear, 120ms — mechanically instantaneous, not soft.
+ */
+.reveal-quick {
+  animation: reveal-quick 120ms linear forwards;
+}
+
+@keyframes reveal-quick {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
