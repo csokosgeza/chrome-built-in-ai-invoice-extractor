@@ -83,7 +83,7 @@ crisp solid borders — powered natively by **Tailwind CSS v4 `@theme`**.
 Obsidian Ledger is **inspired by and heavily based on the official Google
 Chrome Built-in AI examples** — in particular the `local-ai-smart-invoice`
 demo from the
-[Chrome Web AI samples](https://chrome.dev/web-ai-demos/). The multimodal
+[local-ai-smart-invoice]([https://chrome.dev/web-ai-demos/](https://github.com/GoogleChromeLabs/web-ai-demos/tree/main/local-ai-smart-invoice)). The multimodal
 session pattern, the invoice schema, and the `LanguageModel` /
 `responseConstraint` usage all derive from that reference work and the
 [Chrome Prompt API documentation](https://developer.chrome.com/docs/ai/prompt-api).
@@ -282,7 +282,7 @@ sarkok és ropogos tömör szegélyek — mindezt natívan a **Tailwind CSS v4
 
 Az Obsidian Ledger **a hivatalos Google Chrome Beépített AI példák által
 inspirált és azokra jelentős mértékben támaszkodik** — különösen a
-[Chrome Web AI minták](https://chrome.dev/web-ai-demos/) `local-ai-smart-invoice`
+[local-ai-smart-invoice]([https://chrome.dev/web-ai-demos/](https://github.com/GoogleChromeLabs/web-ai-demos/tree/main/local-ai-smart-invoice)) `local-ai-smart-invoice`
 demójára. A multimodális munkamenet-minta, a számla-séma és a `LanguageModel` /
 `responseConstraint` használat mind ebből a referenciamunkából és a
 [Chrome Prompt API dokumentációjából](https://developer.chrome.com/docs/ai/prompt-api)
